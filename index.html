@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>綠色牧野大亨 - 生態平衡版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f0fdf4;
+            user-select: none;
+        }
+
+        /* Grid & Card Styles */
+        .pasture-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr); /* Fixed 4x4 grid */
+            gap: 0.75rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .pasture-card {
+            aspect-ratio: 1;
+            transition: all 0.2s ease;
+            position: relative;
+            cursor: pointer;
+            border: 3px solid transparent;
+            overflow: hidden;
+        }
+
+        .pasture-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+        }
+
+        .pasture-card.selected {
+            border-color: #2563eb;
+            transform: scale(1.05);
+            z-index: 20;
+            box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.2);
+        }
+
+        /* Wasteland Style */
+        .wasteland-card {
+            background-color: #525252;
+            border-color: #262626;
+            color: #a3a3a3;
+        }
+        .wasteland-pattern {
+            background-image: repeating-linear-gradient(45deg, #404040 25%, #525252 25%, #525252 50%, #404040 50%, #404040 75%, #525252 75%, #525252 100%);
+            background-size: 10px 10px;
+            opacity: 0.5;
+            position: absolute;
+            inset: 0;
+        }
+
+        /* Rainforest Style */
+        .rainforest-card {
+            background: #14532d; /* Dark green */
+            background-image: repeating-linear-gradient(45deg, #14532d 25%, #166534 25%, #166534 50%, #14532d 50%, #14532d 75%, #166534 75%, #166534 100%);
+            background-size: 20px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: #86efac;
+            opacity: 0.9;
+        }
+
+        /* Grass Bar */
+        .grass-bar-bg {
+            background-color: #e5e7eb;
+            height: 6px;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .grass-bar-fill {
+            height: 100%;
+            transition: width 0.5s linear, background-color 0.3s;
+        }
+
+        /* Animations */
+        @keyframes cook {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); filter: brightness(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        .cooking-anim {
+            animation: cook 0.5s ease-in-out;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .log-entry {
+            border-bottom: 1px solid #eee;
+            padding: 4px 0;
+            font-size: 0.85rem;
+        }
+        
+        /* Tabs */
+        .tab-btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem 0.5rem 0 0;
+            font-weight: bold;
+            color: #4b5563;
+            background: #e5e7eb;
+            transition: all 0.2s;
+        }
+        .tab-btn.active {
+            background: #f0fdf4;
+            color: #166534;
+            border-bottom: 2px solid #166534;
+        }
+
+        .speed-btn {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+            border-radius: 0.25rem;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        .speed-btn.active {
+            background-color: #16a34a;
+            color: white;
+        }
+        .speed-btn:not(.active) {
+            background-color: #e2e8f0;
+            color: #64748b;
+        }
+
+        .cow-list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+        }
+        .cow-list-item:nth-child(even) { background-color: #f8fafc; }
+        .cow-ready { color: #dc2626; font-weight: bold; }
+
+        /* Badges */
+        .gmo-badge {
+            background: #7c3aed;
+            color: white;
+            font-size: 0.6rem;
+            padding: 1px 3px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        .irrigation-badge {
+            background: #0ea5e9;
+            color: white;
+            font-size: 0.6rem;
+            padding: 1px 3px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden text-slate-800">
+
+    <!-- Header Stats -->
+    <header class="bg-white border-b border-green-200 p-2 shadow-sm z-10 flex-none">
+        <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
+            <h1 class="text-lg font-bold text-green-800 flex items-center gap-2">
+                <span>🏞️</span> 綠色牧野
+            </h1>
+            
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                <!-- Climate Bar -->
+                <div class="flex items-center gap-1 bg-sky-50 p-1.5 rounded-lg border border-sky-100 min-w-[80px] justify-center" id="climate-container">
+                    <span id="climate-icon">🌧️</span>
+                    <div class="flex flex-col leading-none">
+                        <span class="text-[8px] text-sky-500 font-bold uppercase">氣候</span>
+                        <span class="text-xs font-bold text-sky-700" id="climate-text">濕潤</span>
+                    </div>
+                </div>
+
+                <!-- Stats Bar -->
+                <div class="flex gap-2 text-sm font-bold bg-slate-50 p-1.5 rounded-lg border border-slate-100">
+                    <div class="flex flex-col items-center px-2 border-r border-slate-300 min-w-[60px]">
+                        <span class="text-[10px] text-slate-500">資金</span>
+                        <span class="text-yellow-600" id="money-display">$5,000</span>
+                    </div>
+                    <div class="flex flex-col items-center px-2 border-r border-slate-300 min-w-[50px]">
+                        <span class="text-[10px] text-slate-500">日期</span>
+                        <span id="day-display">Day 1</span>
+                    </div>
+                    <div class="flex flex-col items-center px-2 border-r border-slate-300 min-w-[60px]">
+                        <span class="text-[10px] text-slate-500">生態分數</span>
+                        <span class="text-green-600" id="eco-display">100</span>
+                    </div>
+                    <div class="flex flex-col items-center px-2 min-w-[50px]">
+                        <span class="text-[10px] text-slate-500">銷量</span>
+                        <span class="text-orange-600" id="burger-sales-display">0</span>
+                    </div>
+                </div>
+
+                <!-- Game Control -->
+                <div class="flex items-center gap-1 bg-slate-50 p-1.5 rounded-lg border border-slate-100">
+                    <button onclick="setSpeed(1)" id="btn-speed-1" class="speed-btn active">1x</button>
+                    <button onclick="setSpeed(2)" id="btn-speed-2" class="speed-btn">2x</button>
+                    <button onclick="setSpeed(5)" id="btn-speed-5" class="speed-btn">5x</button>
+                    <button onclick="togglePause()" id="pause-btn" class="ml-1 px-2 py-1 bg-slate-200 hover:bg-slate-300 rounded text-xs font-bold text-slate-600">
+                        ⏸
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-white border-b border-slate-200 px-4 pt-1 flex justify-center gap-2 flex-none shadow-sm z-10">
+        <button onclick="switchTab('farm')" id="tab-farm" class="tab-btn active text-sm">🌾 牧場與農田</button>
+        <button onclick="switchTab('restaurant')" id="tab-restaurant" class="tab-btn text-sm">🍔 生態餐廳</button>
+    </nav>
+
+    <!-- Main Game Area -->
+    <main class="flex-1 overflow-hidden flex flex-col md:flex-row max-w-7xl mx-auto w-full relative">
+        
+        <!-- === VIEW: FARM === -->
+        <div id="view-farm" class="flex-1 flex flex-col md:flex-row w-full h-full">
+            <!-- Left: Pastures Grid -->
+            <section class="flex-1 p-4 overflow-y-auto bg-green-50 relative flex justify-center">
+                <div class="w-full max-w-3xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-bold text-green-900">土地開發與管理 (16塊上限)</h2>
+                        <span class="text-xs text-slate-500 bg-white px-2 py-1 rounded shadow">提示：雨林影響降雨量</span>
+                    </div>
+                    <div id="pasture-container" class="pasture-grid pb-20"></div>
+                </div>
+            </section>
+
+            <!-- Right: Farm Control Panel -->
+            <aside class="w-full md:w-80 bg-white border-l border-green-200 flex flex-col shadow-xl z-20 h-1/2 md:h-full">
+                <div class="p-3 border-b border-slate-100 bg-slate-50">
+                    <h3 class="font-bold text-slate-700 mb-1 text-sm">當前選中: <span id="selected-pasture-name" class="text-green-600">未選擇</span></h3>
+                    <div id="selection-details" class="text-xs space-y-1 opacity-50 pointer-events-none">
+                        <div class="flex justify-between"><span>類型:</span> <span id="sel-type" class="font-bold">--</span></div>
+                        <div class="flex justify-between"><span>狀態:</span> <span id="sel-status" class="font-mono">--</span></div>
+                    </div>
+                </div>
+
+                <!-- Cow Detail List -->
+                <div id="cow-list-container" class="hidden border-b border-slate-100 bg-white max-h-32 overflow-y-auto">
+                    <div class="px-4 py-1 bg-slate-100 text-[10px] font-bold text-slate-500 sticky top-0">牛群清單 (0kg = 死亡)</div>
+                    <div id="cow-list-content" class="p-2 space-y-1"></div>
+                </div>
+
+                <div class="p-4 flex-1 overflow-y-auto space-y-3">
+                    
+                    <!-- 0. Wasteland Warning -->
+                    <div id="actions-wasteland" class="hidden text-center p-4">
+                        <div class="text-3xl mb-2">☠️</div>
+                        <h4 class="text-slate-600 font-bold mb-2">荒地 (Wasteland)</h4>
+                        <p class="text-xs text-slate-500 mb-2">這塊土地因過度開發已完全枯竭。無法進行任何操作。</p>
+                        <p class="text-xs text-green-600 font-bold animate-pulse">正在緩慢自然復育中...</p>
+                    </div>
+
+                    <!-- 1. Rainforest Actions -->
+                    <div id="actions-rainforest" class="hidden">
+                        <div class="bg-red-50 border border-red-100 p-3 rounded-lg mb-2">
+                            <h4 class="text-red-800 font-bold text-sm mb-1">⚠️ 開發警告</h4>
+                            <p class="text-xs text-red-600">開發雨林將提供新土地，但會導致降雨量永久減少 (-降雨, -15生態)。</p>
+                            <p class="text-xs font-bold text-red-700 mt-1">代價：資金 $2000, 生態 -15</p>
+                        </div>
+                        <button onclick="clearRainforest()" class="w-full bg-red-600 text-white hover:bg-red-700 py-3 rounded-lg text-sm font-bold shadow-lg">
+                            🪓 砍伐雨林並開發
+                        </button>
+                    </div>
+
+                    <!-- 2. Pasture Actions -->
+                    <div id="actions-pasture" class="hidden space-y-2">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="buyCow()" class="action-btn bg-blue-100 text-blue-800 hover:bg-blue-200 py-2 rounded flex flex-col items-center">
+                                <span class="text-lg">🐄+</span><span class="text-xs font-bold">買牛 ($200)</span>
+                            </button>
+                            <button onclick="processMeat()" class="action-btn bg-orange-100 text-orange-800 hover:bg-orange-200 py-2 rounded flex flex-col items-center">
+                                <span class="text-lg">🥩</span><span class="text-xs font-bold">送去餐廳</span>
+                            </button>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="installIrrigation()" class="bg-sky-100 text-sky-800 hover:bg-sky-200 py-2 rounded text-xs font-bold border border-sky-200">
+                                🚿 安裝灌溉<br><span class="text-[10px] opacity-70">($300, 抗乾旱)</span>
+                            </button>
+                             <button onclick="plantTrees()" class="bg-emerald-100 text-emerald-800 hover:bg-emerald-200 py-2 rounded text-xs font-bold border border-emerald-300">
+                                🌲 種防風林<br><span class="text-[10px] opacity-70">($500, 生態+5)</span>
+                            </button>
+                        </div>
+                        
+                        <button onclick="addFertilizer()" class="w-full bg-pink-100 text-pink-800 hover:bg-pink-200 py-2 rounded text-xs font-bold border border-pink-200">
+                            🧪 化學施肥 (回復品質, 生態-2) - $100
+                        </button>
+
+                        <button onclick="startMoveMode()" id="move-btn" class="w-full bg-amber-100 text-amber-800 hover:bg-amber-200 py-2 rounded text-sm font-bold flex justify-center items-center gap-2">
+                            <span>🔄 輪牧移動</span>
+                        </button>
+                        <button onclick="convertToFarm()" class="w-full bg-stone-100 text-stone-600 hover:bg-stone-200 py-2 rounded text-sm border border-stone-300">
+                            🚜 改建為農田 ($500)
+                        </button>
+                    </div>
+
+                    <!-- 3. Farm Actions -->
+                    <div id="actions-farm" class="hidden space-y-2">
+                        <div class="flex items-center gap-2 bg-purple-50 p-2 rounded border border-purple-100">
+                            <input type="checkbox" id="gmo-toggle" class="w-4 h-4 text-purple-600 rounded focus:ring-purple-500">
+                            <label for="gmo-toggle" class="text-xs font-bold text-purple-800 flex-1">
+                                啟用 GMO 基因種子
+                                <div class="text-[10px] text-purple-600 font-normal">產量翻倍，但收成時生態 -5</div>
+                            </label>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="plantCrop('wheat')" class="bg-yellow-100 text-yellow-800 hover:bg-yellow-200 py-2 rounded flex flex-col items-center">
+                                <span class="text-lg">🌾</span><span class="text-xs font-bold">種小麥 ($50)</span>
+                            </button>
+                            <button onclick="plantCrop('veg')" class="bg-green-100 text-green-800 hover:bg-green-200 py-2 rounded flex flex-col items-center">
+                                <span class="text-lg">🥬</span><span class="text-xs font-bold">種蔬菜 ($30)</span>
+                            </button>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="installIrrigation()" class="bg-sky-100 text-sky-800 hover:bg-sky-200 py-2 rounded text-xs font-bold border border-sky-200">
+                                🚿 安裝灌溉<br><span class="text-[10px] opacity-70">($300, 抗乾旱)</span>
+                            </button>
+                             <button onclick="plantTrees()" class="bg-emerald-100 text-emerald-800 hover:bg-emerald-200 py-2 rounded text-xs font-bold border border-emerald-300">
+                                🌲 種防風林<br><span class="text-[10px] opacity-70">($500, 生態+5)</span>
+                            </button>
+                        </div>
+
+                        <button onclick="addFertilizer()" class="w-full bg-pink-100 text-pink-800 hover:bg-pink-200 py-2 rounded text-xs font-bold border border-pink-200">
+                            🧪 化學施肥 (回復品質, 生態-2) - $100
+                        </button>
+
+                        <button onclick="harvestCrop()" id="btn-harvest" class="w-full bg-emerald-500 text-white hover:bg-emerald-600 py-2 rounded text-sm font-bold shadow disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            🤲 收成作物
+                        </button>
+                        <button onclick="convertToPasture()" class="w-full bg-stone-100 text-stone-600 hover:bg-stone-200 py-2 rounded text-sm border border-stone-300">
+                            🐂 改建回牧場 ($200)
+                        </button>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- === VIEW: RESTAURANT === -->
+        <div id="view-restaurant" class="hidden flex-1 w-full h-full bg-orange-50 overflow-y-auto p-4 md:p-8">
+            <div class="max-w-4xl mx-auto">
+                <div class="bg-white rounded-2xl shadow-lg p-6 mb-6">
+                    <div class="flex justify-between items-center mb-6 border-b border-orange-100 pb-4">
+                        <h2 class="text-2xl font-bold text-orange-800">🍔 生態綠意漢堡店</h2>
+                        <div class="text-right">
+                            <p class="text-xs text-slate-500">當前漢堡售價</p>
+                            <p class="text-xl font-bold text-green-600" id="burger-price-display">$100</p>
+                            <p class="text-[10px] text-slate-400">(受生態分數影響)</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- Inventory -->
+                        <div class="md:col-span-1 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <h3 class="font-bold text-slate-700 mb-4 border-b pb-2">📦 食材庫存</h3>
+                            <div class="space-y-3">
+                                <div class="flex justify-between items-center">
+                                    <span class="flex items-center gap-2">🥩 牛肉排</span>
+                                    <span id="inv-beef" class="font-mono font-bold text-red-600">0</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="flex items-center gap-2">🥬 蔬菜</span>
+                                    <span id="inv-veg" class="font-mono font-bold text-green-600">0</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="flex items-center gap-2">🍞 麵包(小麥)</span>
+                                    <span id="inv-wheat" class="font-mono font-bold text-yellow-600">0</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kitchen Status -->
+                        <div class="md:col-span-2 bg-orange-100 p-4 rounded-xl border border-orange-200 flex flex-col items-center justify-center relative overflow-hidden">
+                            <div class="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/food.png')]"></div>
+                            
+                            <h3 class="font-bold text-orange-900 mb-2 z-10">🔥 廚房狀態</h3>
+                            
+                            <div id="kitchen-status" class="text-center z-10 py-6">
+                                <div class="text-4xl mb-2 transition-transform" id="kitchen-icon">👨‍🍳</div>
+                                <p class="text-lg font-bold text-orange-800" id="kitchen-text">等待食材中...</p>
+                            </div>
+
+                            <div class="w-full bg-white rounded-full h-4 mt-4 overflow-hidden border border-orange-300 z-10 max-w-xs">
+                                <div id="cooking-bar" class="h-full bg-orange-500 w-0 transition-all duration-200"></div>
+                            </div>
+                            
+                            <div class="mt-4 flex gap-4 z-10">
+                                <div class="text-center">
+                                    <p class="text-xs text-orange-600 font-bold">已售出</p>
+                                    <p class="text-xl font-bold" id="sold-count">0</p>
+                                </div>
+                                <div class="text-center">
+                                    <p class="text-xs text-orange-600 font-bold">營收</p>
+                                    <p class="text-xl font-bold text-yellow-700" id="revenue-count">$0</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Event Log -->
+        <div class="fixed bottom-0 right-0 w-full md:w-80 h-32 bg-slate-900 text-slate-300 p-2 overflow-y-auto text-xs font-mono z-30 opacity-90" id="game-log">
+            <div class="log-entry text-green-400">> 歡迎來到綠色牧野！雨林等待您的決策。</div>
+        </div>
+    </main>
+
+    <!-- Modal -->
+    <div id="modal" class="fixed inset-0 modal-overlay hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 transform transition-all scale-100">
+            <h2 id="modal-title" class="text-2xl font-bold text-slate-800 mb-2">提示</h2>
+            <p id="modal-msg" class="text-slate-600 mb-6">內容...</p>
+            <div id="modal-actions" class="flex justify-between gap-3">
+                <!-- Buttons injected by JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Game Config ---
+        const CONFIG = {
+            baseTickRate: 1000,
+            grassGrowthRate: 2,
+            cowEatRate: 3,
+            cowGrowthRate: 1.5,
+            cowStarveRate: 2.0, // Increased starving rate
+            startMoney: 3000,
+            cowPrice: 200,
+            meatPerCow: 10,
+            cropGrowthTime: { wheat: 20, veg: 10 },
+            cropCost: { wheat: 50, veg: 30 },
+            cropYield: { wheat: 5, veg: 5 },
+            burgerBasePrice: 80,
+            maxCowsPerField: 8,
+            totalFields: 16
+        };
+
+        let state = {
+            money: CONFIG.startMoney,
+            day: 1,
+            ecology: 80,
+            paused: false,
+            speedMultiplier: 1,
+            fields: [], 
+            inventory: { beef: 0, wheat: 0, veg: 0 },
+            stats: { burgersSold: 0, revenue: 0 },
+            upgrades: {
+                seedLevel: 1
+            },
+            selection: null,
+            moveMode: false,
+            activeTab: 'farm'
+        };
+
+        let gameLoopId;
+
+        // --- Init ---
+        function initGame() {
+            state.fields = [];
+            for (let i = 0; i < CONFIG.totalFields; i++) {
+                if (i < 4) {
+                    state.fields.push(createField(i, 'pasture'));
+                } else {
+                    state.fields.push(createField(i, 'rainforest'));
+                }
+            }
+            renderAll();
+            startGameLoop();
+        }
+
+        function createField(id, type) {
+            return {
+                id: id,
+                name: type === 'rainforest' ? '原始雨林' : `土地 ${id+1}`,
+                type: type, 
+                grass: 100,
+                quality: 100,
+                hasTrees: type === 'rainforest',
+                hasIrrigation: false, // New property
+                isWasteland: false,   // New property
+                cows: [],
+                cropType: null,
+                cropProgress: 0,
+                isGMO: false, 
+                isReady: false
+            };
+        }
+
+        // --- Core Loop ---
+        function startGameLoop() {
+            if (gameLoopId) clearInterval(gameLoopId);
+            gameLoopId = setInterval(tick, CONFIG.baseTickRate / state.speedMultiplier);
+        }
+
+        function setSpeed(multiplier) {
+            state.speedMultiplier = multiplier;
+            [1, 2, 5].forEach(s => {
+                const btn = document.getElementById(`btn-speed-${s}`);
+                if(btn) btn.className = s === multiplier ? 'speed-btn active' : 'speed-btn';
+            });
+            if (!state.paused) startGameLoop();
+        }
+
+        function togglePause() {
+            state.paused = !state.paused;
+            const btn = document.getElementById('pause-btn');
+            btn.textContent = state.paused ? "▶" : "⏸";
+            btn.className = state.paused ? "ml-1 px-2 py-1 bg-green-500 text-white rounded text-xs font-bold" : "ml-1 px-2 py-1 bg-slate-200 hover:bg-slate-300 rounded text-xs font-bold text-slate-600";
+            
+            if (state.paused) clearInterval(gameLoopId);
+            else startGameLoop();
+        }
+
+        function tick() {
+            state.day++;
+            
+            let totalEcoChange = 0;
+            let totalCows = 0;
+            let rainforestCount = state.fields.filter(f => f.type === 'rainforest').length;
+            
+            // Calculate Global Rain Level based on Rainforest count
+            // Max 12 rainforests. 
+            // 8-12: High rain (1.0)
+            // 4-7: Medium rain (0.6)
+            // 0-3: Drought (0.2)
+            let rainLevel = Math.max(0.2, Math.min(1.0, rainforestCount / 8));
+            
+            // UI Update for Climate
+            const climateContainer = document.getElementById('climate-container');
+            const climateText = document.getElementById('climate-text');
+            const climateIcon = document.getElementById('climate-icon');
+            if (rainLevel > 0.8) {
+                climateText.textContent = "濕潤"; climateText.className = "text-xs font-bold text-sky-700";
+                climateContainer.className = "flex items-center gap-1 bg-sky-50 p-1.5 rounded-lg border border-sky-100 min-w-[80px] justify-center";
+                climateIcon.textContent = "🌧️";
+            } else if (rainLevel > 0.4) {
+                climateText.textContent = "多雲"; climateText.className = "text-xs font-bold text-slate-600";
+                climateContainer.className = "flex items-center gap-1 bg-slate-50 p-1.5 rounded-lg border border-slate-200 min-w-[80px] justify-center";
+                climateIcon.textContent = "☁️";
+            } else {
+                climateText.textContent = "乾旱"; climateText.className = "text-xs font-bold text-orange-600";
+                climateContainer.className = "flex items-center gap-1 bg-orange-50 p-1.5 rounded-lg border border-orange-200 min-w-[80px] justify-center animate-pulse";
+                climateIcon.textContent = "☀️";
+            }
+
+
+            state.fields.forEach(field => {
+                if (field.type === 'rainforest') {
+                    totalEcoChange += 0.05; 
+                    return; // Rainforest doesn't process growth/death
+                }
+
+                // 1. Wasteland Logic
+                if (field.isWasteland) {
+                    // Slow recovery
+                    field.quality += 0.05;
+                    if (field.quality >= 30) {
+                        field.isWasteland = false;
+                        log(`${field.name} 生機重現，土壤開始恢復。`, 'text-blue-600');
+                    }
+                    
+                    // Kill cows on wasteland immediately or very fast?
+                    // Let's rely on standard starvation logic but with 0 grass
+                    field.grass = 0; 
+                } 
+                else if (field.quality <= 0) {
+                    field.isWasteland = true;
+                    field.grass = 0;
+                    field.cropType = null;
+                    field.isReady = false;
+                    log(`警報：${field.name} 土壤徹底枯竭，變為荒地！`, 'text-red-900');
+                }
+
+                if (field.isWasteland) {
+                    // Cows on wasteland starve
+                    if (field.cows.length > 0) {
+                         for (let i = field.cows.length - 1; i >= 0; i--) {
+                            let cow = field.cows[i];
+                            cow.weight -= CONFIG.cowStarveRate;
+                            if (cow.weight <= 0) {
+                                field.cows.splice(i, 1);
+                                state.ecology -= 2;
+                                log(`悲報：${field.name} 有牛隻在荒地餓死了。`, 'text-red-800');
+                            }
+                        }
+                    }
+                    return; // Skip growth logic
+                }
+
+                // 2. Growth Calculation (Rain + Irrigation)
+                let waterFactor = rainLevel;
+                if (field.hasIrrigation) waterFactor = Math.max(waterFactor, 0.8); // Irrigation guarantees minimum water
+
+                if (field.type === 'pasture') {
+                    // Pasture Logic
+                    let growth = CONFIG.grassGrowthRate * state.upgrades.seedLevel;
+                    if (field.hasTrees) growth *= 1.2;
+                    growth *= (field.quality / 100);
+                    growth *= waterFactor; // Apply rain/irrigation
+                    
+                    let consumption = field.cows.length * CONFIG.cowEatRate;
+                    field.grass = Math.min(100, Math.max(0, field.grass + growth - consumption));
+
+                    if (field.cows.length > 0) {
+                        totalCows += field.cows.length;
+                        // Cow loop reverse for deletion
+                        for (let i = field.cows.length - 1; i >= 0; i--) {
+                            let cow = field.cows[i];
+                            cow.age++;
+                            if (field.grass > 5) {
+                                cow.weight += CONFIG.cowGrowthRate;
+                            } else {
+                                cow.weight -= CONFIG.cowStarveRate;
+                                field.quality = Math.max(0, field.quality - 0.5);
+                                totalEcoChange -= 0.1;
+                            }
+
+                            // Death Check
+                            if (cow.weight <= 0) {
+                                field.cows.splice(i, 1);
+                                state.ecology -= 2; // Penalty
+                                log(`悲報：${field.name} 有牛隻餓死了。`, 'text-red-800');
+                            }
+                        }
+                    } else {
+                        field.quality = Math.min(100, field.quality + 0.1);
+                    }
+                    
+                    if (field.hasTrees) totalEcoChange += 0.05; 
+                    if (field.grass <= 10 && field.cows.length > 0 && state.day % 5 === 0) {
+                        showFloatText(field.id, "草量告急！");
+                    }
+
+                } else if (field.type === 'farm') {
+                    // Farm Logic
+                    if (field.cropType && !field.isReady) {
+                        const daysNeeded = CONFIG.cropGrowthTime[field.cropType];
+                        // Water factor affects crop speed heavily
+                        const growthPerDay = (100 / daysNeeded) * waterFactor; 
+                        
+                        field.cropProgress += growthPerDay;
+                        
+                        if (field.cropProgress >= 100) {
+                            field.cropProgress = 100;
+                            field.isReady = true;
+                            log(`${field.name} 的作物成熟了！`);
+                        }
+                    }
+                    if (field.hasTrees) totalEcoChange += 0.05;
+                }
+            });
+
+            // 3. Ecology Logic
+            if (totalCows > (state.fields.length - rainforestCount) * 4) totalEcoChange -= 0.1;
+            state.ecology = Math.min(100, Math.max(0, state.ecology + totalEcoChange));
+
+            // 4. Restaurant Logic
+            processRestaurant();
+
+            renderAll();
+            
+            if (state.ecology <= 0) {
+                state.paused = true;
+                clearInterval(gameLoopId);
+                showModal("生態崩潰", "環境徹底破壞，文明無法延續。", true);
+            }
+        }
+
+        function processRestaurant() {
+            if (state.inventory.beef >= 1 && state.inventory.wheat >= 1 && state.inventory.veg >= 1) {
+                state.inventory.beef--;
+                state.inventory.wheat--;
+                state.inventory.veg--;
+
+                const ecoBonus = (state.ecology - 50) * 0.01;
+                const finalPrice = Math.floor(CONFIG.burgerBasePrice * (1 + (ecoBonus * 2)));
+
+                state.money += finalPrice;
+                state.stats.burgersSold++;
+                state.stats.revenue += finalPrice;
+
+                if (state.activeTab === 'restaurant') {
+                    const icon = document.getElementById('kitchen-icon');
+                    const text = document.getElementById('kitchen-text');
+                    icon.classList.add('cooking-anim');
+                    text.textContent = "🔥 烹飪中...";
+                    text.className = "text-lg font-bold text-orange-600";
+                    setTimeout(() => {
+                        icon.classList.remove('cooking-anim');
+                    }, 500);
+                }
+            } else {
+                if (state.activeTab === 'restaurant') {
+                    document.getElementById('kitchen-text').textContent = "等待食材中...";
+                    document.getElementById('kitchen-text').className = "text-lg font-bold text-slate-400";
+                }
+            }
+        }
+
+        // --- Actions ---
+
+        function switchTab(tab) {
+            state.activeTab = tab;
+            document.getElementById('tab-farm').className = `tab-btn ${tab === 'farm' ? 'active' : ''}`;
+            document.getElementById('tab-restaurant').className = `tab-btn ${tab === 'restaurant' ? 'active' : ''}`;
+            
+            document.getElementById('view-farm').className = tab === 'farm' ? 'flex-1 flex flex-col md:flex-row w-full h-full' : 'hidden';
+            document.getElementById('view-restaurant').className = tab === 'restaurant' ? 'flex-1 w-full h-full bg-orange-50 overflow-y-auto p-4 md:p-8' : 'hidden';
+            renderAll();
+        }
+
+        function selectField(index) {
+            if (state.moveMode) {
+                executeMove(index);
+                return;
+            }
+            state.selection = index;
+            renderAll();
+            document.getElementById('selection-details').classList.remove('opacity-50', 'pointer-events-none');
+        }
+
+        function clearRainforest() {
+            const f = state.fields[state.selection];
+            if (state.money < 2000) return showModal("資金不足", "開發雨林需要 $2000 用於清理和整地。");
+            
+            // Replaced native confirm with custom modal
+            showConfirm(
+                "嚴重警告", 
+                "確定要開發雨林嗎？這將造成不可逆的生態破壞，且會減少全球降雨量！(-15生態)", 
+                () => {
+                    state.money -= 2000;
+                    state.ecology = Math.max(0, state.ecology - 15);
+                    f.type = 'pasture'; 
+                    f.hasTrees = false; 
+                    f.grass = 50;
+                    f.name = `土地 ${f.id+1}`;
+                    log(`開發了雨林！降雨量可能減少，生態分數大幅下降。`, "text-red-600");
+                    renderAll();
+                }
+            );
+        }
+
+        function convertToFarm() {
+            const f = state.fields[state.selection];
+            if (f.cows.length > 0) return showModal("錯誤", "請先清空牛隻。");
+            if (state.money < 500) return showModal("資金不足", "改建需要 $500。");
+            
+            state.money -= 500;
+            f.type = 'farm';
+            f.grass = 0; 
+            f.cropType = null;
+            f.cropProgress = 0;
+            f.isGMO = false;
+            log(`${f.name} 已改建為農田。`);
+            renderAll();
+        }
+
+        function convertToPasture() {
+            const f = state.fields[state.selection];
+            if (f.cropType) return showModal("錯誤", "請先收成作物。");
+            if (state.money < 200) return showModal("資金不足", "改建需要 $200。");
+
+            state.money -= 200;
+            f.type = 'pasture';
+            f.grass = 50; 
+            log(`${f.name} 已改建回牧場。`);
+            renderAll();
+        }
+
+        function buyCow() {
+            const f = state.fields[state.selection];
+            if (state.money < CONFIG.cowPrice) return showModal("資金不足", "需要 $200。");
+            if (f.cows.length >= CONFIG.maxCowsPerField) return showModal("空間不足", "牧場已滿。");
+            
+            state.money -= CONFIG.cowPrice;
+            f.cows.push({ weight: 40, age: 0 });
+            log(`在 ${f.name} 購買了小牛。`);
+            renderAll();
+        }
+
+        function processMeat() {
+            const f = state.fields[state.selection];
+            const matureCows = f.cows.filter(c => c.weight >= 300);
+            
+            if (matureCows.length === 0) return showModal("提示", "這裡沒有大於300kg的成牛。");
+
+            const meatAmount = matureCows.length * CONFIG.meatPerCow;
+            state.inventory.beef += meatAmount;
+            f.cows = f.cows.filter(c => c.weight < 300);
+            log(`加工了 ${matureCows.length} 頭成牛。`);
+            renderAll();
+        }
+
+        function plantCrop(type) {
+            const f = state.fields[state.selection];
+            if (f.cropType) return showModal("錯誤", "這裡已經種植作物了。");
+            
+            const cost = CONFIG.cropCost[type];
+            if (state.money < cost) return showModal("資金不足", `需要 $${cost}。`);
+
+            const useGMO = document.getElementById('gmo-toggle').checked;
+            state.money -= cost;
+            f.cropType = type;
+            f.cropProgress = 0;
+            f.isReady = false;
+            f.isGMO = useGMO;
+            
+            log(`在 ${f.name} 種植了 ${useGMO ? '【GMO】' : ''}${type === 'wheat' ? '小麥' : '蔬菜'}。`);
+            renderAll();
+        }
+
+        function harvestCrop() {
+            const f = state.fields[state.selection];
+            if (!f.isReady) return;
+
+            let yieldAmount = CONFIG.cropYield[f.cropType];
+            if (f.isGMO) {
+                yieldAmount *= 2; 
+                state.ecology = Math.max(0, state.ecology - 5); 
+                log("收成 GMO 作物！產量翻倍，生態-5。", "text-purple-600");
+            } else {
+                log(`收成了 ${f.name}。`);
+            }
+
+            if (f.cropType === 'wheat') state.inventory.wheat += yieldAmount;
+            else state.inventory.veg += yieldAmount;
+            
+            f.cropType = null;
+            f.cropProgress = 0;
+            f.isReady = false;
+            f.isGMO = false;
+            renderAll();
+        }
+
+        function addFertilizer() {
+            const f = state.fields[state.selection];
+            if (state.money < 100) return showModal("資金不足", "需要 $100。");
+            
+            state.money -= 100;
+            f.quality = Math.min(100, f.quality + 30);
+            state.ecology = Math.max(0, state.ecology - 2);
+            
+            log(`${f.name} 施肥恢復品質，生態-2。`, "text-pink-600");
+            renderAll();
+        }
+
+        function plantTrees() {
+            const f = state.fields[state.selection];
+            if (!f) return;
+            if (f.hasTrees) return showModal("提示", "已有防風林。");
+            if (state.money < 500) return showModal("資金不足", "需要 $500。");
+            
+            state.money -= 500;
+            f.hasTrees = true;
+            state.ecology += 5;
+            log(`${f.name} 種植了防風林。`);
+            renderAll();
+        }
+
+        function installIrrigation() {
+            const f = state.fields[state.selection];
+            if (!f) return;
+            if (f.hasIrrigation) return showModal("提示", "已安裝灌溉系統。");
+            if (state.money < 300) return showModal("資金不足", "需要 $300。");
+
+            state.money -= 300;
+            f.hasIrrigation = true;
+            log(`${f.name} 安裝了灌溉系統，不再畏懼乾旱。`, "text-sky-600");
+            renderAll();
+        }
+
+        function startMoveMode() {
+            if (state.fields[state.selection].cows.length === 0) return showModal("錯誤", "沒有牛可移動。");
+            state.moveMode = true;
+            document.getElementById('move-btn').classList.add('bg-amber-300');
+            renderAll();
+        }
+
+        function executeMove(targetIndex) {
+            if (targetIndex === state.selection) {
+                state.moveMode = false;
+                renderAll();
+                return;
+            }
+            const src = state.fields[state.selection];
+            const tgt = state.fields[targetIndex];
+
+            if (tgt.type !== 'pasture') return showModal("錯誤", "只能移動到牧場。");
+            if (tgt.isWasteland) return showModal("錯誤", "目標是荒地，無法放牧。");
+            if (tgt.cows.length + src.cows.length > CONFIG.maxCowsPerField) return showModal("擁擠", "空間不足。");
+
+            tgt.cows = tgt.cows.concat(src.cows);
+            src.cows = [];
+            
+            state.ecology = Math.min(100, state.ecology + 1);
+            state.moveMode = false;
+            state.selection = targetIndex;
+            log("輪牧成功！");
+            renderAll();
+        }
+
+        function renderAll() {
+            // Stats
+            document.getElementById('money-display').textContent = `$${state.money.toLocaleString()}`;
+            document.getElementById('day-display').textContent = `Day ${state.day}`;
+            document.getElementById('eco-display').textContent = state.ecology.toFixed(1);
+            document.getElementById('burger-sales-display').textContent = state.stats.burgersSold;
+
+            const ecoBonus = (state.ecology - 50) * 0.01;
+            const price = Math.floor(CONFIG.burgerBasePrice * (1 + (ecoBonus * 2)));
+            document.getElementById('burger-price-display').textContent = `$${price}`;
+
+            document.getElementById('inv-beef').textContent = state.inventory.beef;
+            document.getElementById('inv-wheat').textContent = state.inventory.wheat;
+            document.getElementById('inv-veg').textContent = state.inventory.veg;
+            
+            document.getElementById('sold-count').textContent = state.stats.burgersSold;
+            document.getElementById('revenue-count').textContent = `$${state.stats.revenue}`;
+
+            // Climate UI (Sync with current state)
+            let rainforestCount = state.fields.filter(f => f.type === 'rainforest').length;
+            let rainLevel = Math.max(0.2, Math.min(1.0, rainforestCount / 8));
+            const climateContainer = document.getElementById('climate-container');
+            const climateText = document.getElementById('climate-text');
+            const climateIcon = document.getElementById('climate-icon');
+            
+            // Only update if elements exist (restaurant view might hide them? No, header is global)
+            if(climateContainer) {
+                if (rainLevel > 0.8) {
+                    climateText.textContent = "濕潤"; climateText.className = "text-xs font-bold text-sky-700";
+                    climateContainer.className = "flex items-center gap-1 bg-sky-50 p-1.5 rounded-lg border border-sky-100 min-w-[80px] justify-center";
+                    climateIcon.textContent = "🌧️";
+                } else if (rainLevel > 0.4) {
+                    climateText.textContent = "多雲"; climateText.className = "text-xs font-bold text-slate-600";
+                    climateContainer.className = "flex items-center gap-1 bg-slate-50 p-1.5 rounded-lg border border-slate-200 min-w-[80px] justify-center";
+                    climateIcon.textContent = "☁️";
+                } else {
+                    climateText.textContent = "乾旱"; climateText.className = "text-xs font-bold text-orange-600";
+                    climateContainer.className = "flex items-center gap-1 bg-orange-50 p-1.5 rounded-lg border border-orange-200 min-w-[80px] justify-center animate-pulse";
+                    climateIcon.textContent = "☀️";
+                }
+            }
+
+            // Grid
+            const container = document.getElementById('pasture-container');
+            if (container) {
+                container.innerHTML = '';
+                
+                state.fields.forEach((f, i) => {
+                    const isSel = state.selection === i;
+                    const isTarget = state.moveMode && f.type === 'pasture' && !isSel && !f.isWasteland;
+                    
+                    let divClass = `pasture-card rounded-xl shadow-sm border-2 `;
+                    
+                    if (f.isWasteland) {
+                        divClass += 'wasteland-card';
+                    } else if (f.type === 'rainforest') {
+                        divClass += 'rainforest-card border-green-900';
+                        if (isSel) divClass += ' border-yellow-400 ring-2 ring-yellow-200';
+                    } else {
+                        divClass += 'bg-white ';
+                        divClass += isSel ? 'border-blue-500 ring-2 ring-blue-200' : (isTarget ? 'border-amber-400 border-dashed' : 'border-slate-200');
+                        if (f.quality < 30) divClass += ' bg-yellow-50';
+                    }
+
+                    const div = document.createElement('div');
+                    div.className = divClass;
+                    div.onclick = () => selectField(i);
+
+                    // Common Overlays
+                    let irrigationHTML = f.hasIrrigation ? '<div class="absolute bottom-1 left-1 irrigation-badge">🚿</div>' : '';
+
+                    if (f.isWasteland) {
+                        div.innerHTML = `
+                            <div class="wasteland-pattern"></div>
+                            <div class="relative z-10 flex flex-col items-center justify-center h-full text-slate-400">
+                                <span class="text-3xl">☠️</span>
+                                <span class="text-xs font-bold mt-1">荒地</span>
+                                <span class="text-[8px]">恢復中 ${Math.floor(f.quality)}%</span>
+                            </div>
+                        `;
+                    } else if (f.type === 'rainforest') {
+                        div.innerHTML = `<div class="text-3xl">🌳</div><div class="text-xs font-bold mt-1 text-center">雨林</div>`;
+                    } else if (f.type === 'pasture') {
+                        // Pasture Render
+                        let grassColor = f.grass < 30 ? 'bg-yellow-600' : 'bg-green-500';
+                        if (f.grass < 10) grassColor = 'bg-red-500';
+                        const hasReadyCow = f.cows.some(c => c.weight >= 300);
+
+                        div.innerHTML = `
+                            <div class="absolute top-1 left-2 text-[10px] font-bold text-slate-500">${f.name}</div>
+                            <div class="absolute top-1 right-2 text-[10px]">${f.hasTrees ? '🌲' : ''}</div>
+                            
+                            <div class="w-full px-2 mt-4">
+                                <div class="grass-bar-bg"><div class="${grassColor} grass-bar-fill" style="width:${f.grass}%"></div></div>
+                            </div>
+
+                            <div class="flex-1 w-full flex flex-wrap content-center justify-center gap-0.5 p-1 overflow-hidden">
+                                ${f.cows.map(c => {
+                                    let style = c.weight >= 300 ? "filter: drop-shadow(0 0 2px gold);" : (c.weight < 100 ? "opacity-50 grayscale" : "");
+                                    return `<span class="text-lg leading-none" style="${style}">🐄</span>`;
+                                }).join('')}
+                            </div>
+                            ${irrigationHTML}
+                            ${hasReadyCow ? '<div class="absolute bottom-1 right-1 text-[8px] bg-red-100 text-red-600 px-1 rounded animate-pulse">收</div>' : ''}
+                        `;
+                    } else {
+                        // Farm Render
+                        let icon = '🚜';
+                        let barColor = 'bg-slate-300';
+                        if (f.cropType === 'wheat') { icon = '🌾'; barColor = 'bg-yellow-400'; }
+                        if (f.cropType === 'veg') { icon = '🥬'; barColor = 'bg-green-400'; }
+                        
+                        div.innerHTML = `
+                            <div class="absolute top-1 left-2 text-[10px] font-bold text-slate-500">${f.name}</div>
+                            <div class="absolute top-1 right-2 text-[10px]">${f.hasTrees ? '🌲' : ''}</div>
+                            ${f.isGMO ? '<div class="absolute top-7 right-1 gmo-badge">GMO</div>' : ''}
+
+                            <div class="flex flex-col items-center justify-center h-full">
+                                <div class="text-2xl mb-1">${f.cropType ? icon : '<span class="text-slate-200">空</span>'}</div>
+                                ${f.cropType ? `<div class="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="${barColor} h-full" style="width:${f.cropProgress}%"></div></div>` : ''}
+                            </div>
+                            ${irrigationHTML}
+                        `;
+                        if (f.isReady) div.classList.add('ring-2', 'ring-emerald-400');
+                    }
+                    container.appendChild(div);
+                });
+            }
+
+            // Control Panel Detail
+            if (state.selection !== null) {
+                const f = state.fields[state.selection];
+                document.getElementById('selected-pasture-name').textContent = f.name;
+                
+                // Hide all action sections
+                ['actions-rainforest', 'actions-pasture', 'actions-farm', 'actions-wasteland'].forEach(id => document.getElementById(id).classList.add('hidden'));
+                document.getElementById('cow-list-container').classList.add('hidden');
+                
+                const typeEl = document.getElementById('sel-type');
+                const statusEl = document.getElementById('sel-status');
+
+                if (f.isWasteland) {
+                    document.getElementById('actions-wasteland').classList.remove('hidden');
+                    typeEl.textContent = "荒地 (枯竭)";
+                    statusEl.textContent = `復育進度 ${Math.floor(f.quality)}%`;
+                }
+                else if (f.type === 'rainforest') {
+                    document.getElementById('actions-rainforest').classList.remove('hidden');
+                    typeEl.textContent = "原始雨林";
+                    statusEl.textContent = "未開發";
+                } else if (f.type === 'pasture') {
+                    document.getElementById('actions-pasture').classList.remove('hidden');
+                    document.getElementById('cow-list-container').classList.remove('hidden');
+                    
+                    typeEl.textContent = "牧場";
+                    statusEl.textContent = `草${Math.floor(f.grass)}% 品${Math.floor(f.quality)}`;
+                    
+                    // Render Cow List
+                    const listContainer = document.getElementById('cow-list-content');
+                    listContainer.innerHTML = '';
+                    if (f.cows.length === 0) {
+                        listContainer.innerHTML = '<div class="text-[10px] text-slate-400 text-center">無牛</div>';
+                    } else {
+                        f.cows.forEach((c, idx) => {
+                            const isReady = c.weight >= 300;
+                            const item = document.createElement('div');
+                            item.className = 'cow-list-item';
+                            item.innerHTML = `<span>#${idx+1}</span><span class="font-mono ${isReady ? 'cow-ready' : 'text-slate-500'}">${Math.floor(c.weight)}kg${isReady?'★':''}</span>`;
+                            listContainer.appendChild(item);
+                        });
+                    }
+
+                } else {
+                    document.getElementById('actions-farm').classList.remove('hidden');
+                    typeEl.textContent = "農田";
+                    statusEl.textContent = f.cropType ? `${f.cropType==='wheat'?'小麥':'蔬菜'} ${Math.floor(f.cropProgress)}%` : "閒置";
+                    
+                    document.getElementById('btn-harvest').disabled = !f.isReady;
+                    document.getElementById('btn-harvest').textContent = f.isReady ? "🤲 立即收成" : "等待生長...";
+                }
+            }
+        }
+
+        // --- Log & Utils ---
+        function log(msg, colorClass) {
+            const div = document.createElement('div');
+            div.className = `log-entry ${colorClass || 'text-green-400'}`;
+            div.textContent = `[Day ${state.day}] ${msg}`;
+            const logContainer = document.getElementById('game-log');
+            if (logContainer) {
+                logContainer.prepend(div);
+                if (logContainer.children.length > 50) {
+                    logContainer.lastChild.remove();
+                }
+            }
+        }
+
+        function showFloatText(id, text) {}
+        
+        // --- Updated Modal Logic ---
+        
+        function closeModal() { 
+            document.getElementById('modal').classList.add('hidden'); 
+        }
+
+        function showModal(title, msg, isOver=false) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-msg').textContent = msg;
+            
+            const btnContainer = document.getElementById('modal-actions');
+            btnContainer.innerHTML = '';
+            
+            const btnOk = document.createElement('button');
+            btnOk.className = "w-full bg-green-600 text-white py-2 rounded-lg font-bold hover:bg-green-700";
+            btnOk.textContent = isOver ? "重新開始" : "確定";
+            btnOk.onclick = isOver ? () => location.reload() : closeModal;
+            
+            btnContainer.appendChild(btnOk);
+            
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        function showConfirm(title, msg, action) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-msg').textContent = msg;
+            
+            const btnContainer = document.getElementById('modal-actions');
+            btnContainer.innerHTML = ''; // Clear old buttons
+            
+            // Cancel Button
+            const btnCancel = document.createElement('button');
+            btnCancel.className = "flex-1 bg-slate-200 text-slate-700 py-2 rounded-lg font-bold hover:bg-slate-300 mr-2";
+            btnCancel.textContent = "取消";
+            btnCancel.onclick = closeModal;
+            
+            // Confirm Button
+            const btnConfirm = document.createElement('button');
+            btnConfirm.className = "flex-1 bg-red-600 text-white py-2 rounded-lg font-bold hover:bg-red-700";
+            btnConfirm.textContent = "確定";
+            btnConfirm.onclick = () => {
+                action();
+                closeModal();
+            };
+            
+            btnContainer.appendChild(btnCancel);
+            btnContainer.appendChild(btnConfirm);
+            
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
